@@ -34,10 +34,10 @@ function createContactLink(button, tariff, root) {
   link.target = '_blank';
   link.rel = 'noopener';
   link.dataset.telegramTariff = tariff;
-  link.setAttribute('aria-label', `Узнать стоимость тарифа «${tariffNames[tariff]}» у @${TELEGRAM_USERNAME}`);
+  link.setAttribute('aria-label', `Хочу расти — написать @${TELEGRAM_USERNAME} про тариф «${tariffNames[tariff]}»`);
 
   const label = root.createElement('span');
-  label.textContent = 'Узнать стоимость';
+  label.textContent = 'Хочу расти';
   const username = root.createElement('small');
   username.textContent = `@${TELEGRAM_USERNAME}`;
   link.append(label, username);
