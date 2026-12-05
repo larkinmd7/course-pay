@@ -652,28 +652,46 @@ test('сайт и режим /tg используют единые назван�
   assert.doesNotMatch(js, /['"](?:Самостоятельный|С внедрением|Персональный)['"]/);
 });
 
-test('главная содержит юридические ссылки и только три боевых тарифа', () => {
+test('главная содержит юридические ссылки и только боевые тарифы', () => {
   const html = readFileSync(pagePath, 'utf8');
 
   assert.match(html, /href="\/offer\/"/);
   assert.match(html, /href="\/privacy\/"/);
   assert.match(html, /href="\/personal-data-consent\/"/);
-  assert.equal((html.match(/data-pay-link=/g) ?? []).length, 3);
+
+  // Сверяем не количество, а сам набор: лишняя кнопка оплаты на лендинге —
+  // это либо забытый тестовый тариф, либо тариф, которого нет в оферте.
+  const tariffs = [...html.matchAll(/data-pay-link="([^"]+)"/g)].map(([, name]) => name);
+  assert.deepEqual(tariffs, ['base', 'middle', 'pro', 'team']);
   assert.doesNotMatch(html, /data-pay-link="test"|Тестовая оплата · 10 ₽/);
 });
 
-test('три тарифа открывают оплату в LMS-боте по полной цене без JavaScript', () => {
+test('тарифы открывают оплату по полной цене без JavaScript', () => {
   const html = readFileSync(pagePath, 'utf8');
   const links = [...html.matchAll(/<a class="button[^"]*" href="([^"]+)"[^>]*data-pay-link="([^"]+)">([^<]*)<\/a>/g)];
-  assert.equal(links.length, 3);
-  const expected = {base: 'buy_1', middle: 'buy_2', pro: 'buy_3'};
-  for (const [, href, tariff, label] of links) {
-    const url = new URL(href);
+  assert.equal(links.length, 4);
+
+  // Три основных тарифа: без JavaScript в разметке обязана стоять ПОЛНАЯ цена
+  // бота. Если сюда попадёт ссылка на цену Дня диагностики, человек с
+  // выключенным JS заплатит меньше, чем показывает страница.
+  const expected = { base: 'buy_1', middle: 'buy_2', pro: 'buy_3' };
+  const byTariff = Object.fromEntries(links.map(([, href, tariff, label]) => [tariff, { href, label }]));
+  for (const [tariff, start] of Object.entries(expected)) {
+    const url = new URL(byTariff[tariff].href);
     assert.equal(url.origin, 'https://t.me');
     assert.equal(url.pathname, '/LMS_Larkinmd7_bot');
-    assert.equal(url.searchParams.get('start'), expected[tariff]);
-    assert.equal(label, 'Оплатить');
+    assert.equal(url.searchParams.get('start'), start);
+    assert.equal(byTariff[tariff].label, 'Оплатить');
   }
+
+  // «Командный» намеренно мимо бота: у LMS_Larkinmd7_bot заняты buy_1..buy_6,
+  // команды под этот тариф нет, и ссылка на неё была бы мёртвой кнопкой.
+  const team = new URL(byTariff.team.href);
+  assert.equal(team.origin, 'https://t.me');
+  assert.equal(team.pathname, '/starsevast');
+  assert.ok(team.searchParams.get('text'), 'в переписку по «Командному» не подставляется сообщение');
+  assert.equal(byTariff.team.label, 'Оплатить');
+
   assert.doesNotMatch(html, /href="https:\/\/yookassa.ru\/my\/i\//);
 });
 

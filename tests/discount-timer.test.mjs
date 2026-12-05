@@ -41,5 +41,6 @@ test('new campaign starts after an expired previous campaign', () => {
 test('requested discounted prices match their full prices', () => {
   assert.deepEqual(Object.values(TARIFF_PRICES).map(({full, discounted}) => [full, discounted]), [
     ['49 900 ₽', '39 900 ₽'], ['69 900 ₽', '59 900 ₽'], ['139 900 ₽', '109 900 ₽'],
+    ['249 000 ₽', '198 990 ₽'],
   ]);
 });
