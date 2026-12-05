@@ -6,7 +6,13 @@ export const TARIFF_PRICES = {
   base: { name: 'Старт', full: '49 900 ₽', discounted: '39 900 ₽', fullUrl: 'https://t.me/LMS_Larkinmd7_bot?start=buy_1', discountedUrl: 'https://t.me/LMS_Larkinmd7_bot?start=buy_4' },
   middle: { name: 'Средний', full: '69 900 ₽', discounted: '59 900 ₽', fullUrl: 'https://t.me/LMS_Larkinmd7_bot?start=buy_2', discountedUrl: 'https://t.me/LMS_Larkinmd7_bot?start=buy_5' },
   pro: { name: 'Продвинутый', full: '139 900 ₽', discounted: '109 900 ₽', fullUrl: 'https://t.me/LMS_Larkinmd7_bot?start=buy_3', discountedUrl: 'https://t.me/LMS_Larkinmd7_bot?start=buy_6' },
-};
+
+  /* У бота заняты buy_1..buy_6, команды под «Командный» там нет, а ссылка
+     на несуществующую — мёртвая кнопка на самом дорогом тарифе. Пока обе
+     ссылки ведут в переписку: тариф и так продаётся по запросу. Появятся
+     ссылки на оплату (ЮKassa или buy_7/buy_8) — поменять эти две строки. */
+  team: { name: 'Командный', full: '249 000 ₽', discounted: '198 990 ₽', fullUrl: 'https://t.me/starsevast?text=%D0%A5%D0%BE%D1%87%D1%83%20%D0%BD%D0%B0%20%D1%82%D0%B0%D1%80%D0%B8%D1%84%20%C2%AB%D0%9A%D0%BE%D0%BC%D0%B0%D0%BD%D0%B4%D0%BD%D1%8B%D0%B9%C2%BB%20%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D1%8B%20AI%20Prime.%20%D0%9F%D0%BE%D0%B4%D1%81%D0%BA%D0%B0%D0%B6%D0%B8%D1%82%D0%B5%20%D1%83%D1%81%D0%BB%D0%BE%D0%B2%D0%B8%D1%8F%20%D0%B8%20%D1%81%D0%BE%D1%81%D1%82%D0%B0%D0%B2%20%D0%B4%D0%BB%D1%8F%20%D0%BA%D0%BE%D0%BC%D0%B0%D0%BD%D0%B4%D1%8B.', discountedUrl: 'https://t.me/starsevast?text=%D0%A5%D0%BE%D1%87%D1%83%20%D0%BD%D0%B0%20%D1%82%D0%B0%D1%80%D0%B8%D1%84%20%C2%AB%D0%9A%D0%BE%D0%BC%D0%B0%D0%BD%D0%B4%D0%BD%D1%8B%D0%B9%C2%BB%20%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D1%8B%20AI%20Prime.%20%D0%9F%D0%BE%D0%B4%D1%81%D0%BA%D0%B0%D0%B6%D0%B8%D1%82%D0%B5%20%D1%83%D1%81%D0%BB%D0%BE%D0%B2%D0%B8%D1%8F%20%D0%B8%20%D1%81%D0%BE%D1%81%D1%82%D0%B0%D0%B2%20%D0%B4%D0%BB%D1%8F%20%D0%BA%D0%BE%D0%BC%D0%B0%D0%BD%D0%B4%D1%8B.' },
+}
 
 export const INSTALLMENT_MONTHS = 12;
 

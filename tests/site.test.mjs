@@ -575,10 +575,17 @@ test('бонус указан только в первом тарифе и на�
   const pricingStart = html.indexOf('<section class="section pricing"');
   const pricingEnd = html.indexOf('</section>', pricingStart);
   const pricing = html.slice(pricingStart, pricingEnd);
-  const cards = pricing.match(/<article class="price-card\b[\s\S]*?<\/article>/g) ?? [];
+  // «Командный» намеренно живёт ВНЕ сетки: 249 000 ₽ четвёртой колонкой сжимают
+  // восприятие остальных цен, да и четыре карточки в ряд не живут на ноутбуке.
+  // Поэтому считаем карточки внутри .pricing-grid, а не по всей секции.
+  const gridStart = pricing.indexOf('<div class="pricing-grid">');
+  const teamStart = pricing.indexOf('<article class="price-card price-team"');
+  const grid = pricing.slice(gridStart, teamStart === -1 ? pricing.length : teamStart);
+  const cards = grid.match(/<article class="price-card\b[\s\S]*?<\/article>/g) ?? [];
 
   assert.match(css, /\.pricing-grid\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/s);
-  assert.equal(cards.length, 3);
+  assert.equal(cards.length, 3, 'в сетке тарифов должно остаться три карточки');
+  assert.match(pricing, /class="price-card price-team"/, 'пропала широкая карточка тарифа «Командный»');
   assert.match(cards[0], /Как дать AI-агенту управлять личными WhatsApp и Telegram/);
   assert.doesNotMatch(cards[1], /class="bonus-item"/);
   assert.doesNotMatch(cards[2], /class="bonus-item"/);
@@ -586,6 +593,36 @@ test('бонус указан только в первом тарифе и на�
   assert.match(pricing, /В середине или конце: консультация и докрутка решения/);
   assert.match(cards[2], /2 персональные встречи с Михаилом в Zoom/);
   assert.match(cards[2], /Поддержка в личном чате с Михаилом/);
+});
+
+/* «Командный» продаётся по запросу и стоит дороже всех. Три вещи, которые
+   обязаны держаться вместе: цена не должна протечь на /tg (там цен нет вовсе),
+   обе суммы обязаны жить в discount-timer.mjs — тот же источник, по которому
+   цены сверяются с офертой, — а кнопка вести в переписку, пока у бота нет
+   своей команды под этот тариф. */
+test('тариф «Командный» — цена под таймером, кнопка ведёт в переписку', () => {
+  const html = readFileSync(pagePath, 'utf8');
+  const js = readFileSync(fileURLToPath(new URL('../assets/telegram-sales.mjs', import.meta.url)), 'utf8');
+  const timer = readFileSync(fileURLToPath(new URL('../assets/discount-timer.mjs', import.meta.url)), 'utf8');
+
+  const card = html.match(/<article class="price-card price-team"[\s\S]*?<\/article>/);
+  assert.ok(card, 'пропала карточка тарифа «Командный»');
+  assert.match(card[0], /<h3[^>]*>Командный<\/h3>/);
+  assert.match(js, /team:\s*'Командный'/, 'без записи в tariffNames кнопка на /tg не станет контактной');
+  assert.match(timer, /team:\s*\{[^}]*full:\s*'249 000 ₽'[^}]*discounted:\s*'198 990 ₽'/,
+    'цены «Командного» должны жить в discount-timer.mjs — оттуда их берёт сверка с офертой');
+
+  // telegram-sales.mjs вырезает .price-bottom целиком. Любая сумма снаружи
+  // этого контейнера уедет на версию сайта, где цен нет вовсе.
+  const bottom = card[0].match(/<div class="price-bottom">[\s\S]*?<\/div>/);
+  assert.ok(bottom, 'в карточке «Командный» нет .price-bottom');
+  const outside = card[0].replace(bottom[0], '');
+  assert.doesNotMatch(outside, /₽/, 'цена вне .price-bottom — протечёт на /tg');
+
+  // У бота заняты buy_1..buy_6. Ссылка на несуществующую команду — мёртвая кнопка.
+  assert.doesNotMatch(card[0], /LMS_Larkinmd7_bot\?start=buy_/,
+    'кнопка «Командного» ведёт в бота, где нет команды под этот тариф');
+  assert.match(card[0], /t\.me\/starsevast\?text=/);
 });
 
 test('типограф связывает короткие слова и не разрывает составные слова', async () => {
@@ -644,7 +681,7 @@ test('опубликована новая оферта от 3 октября 202
   const page = readFileSync(offerPagePath, 'utf8');
   const pdfText = execFileSync('pdftotext', [offerPdfPath, '-'], { encoding: 'utf8' });
   assert.match(page, /3&nbsp;октября 2026/);
-  assert.match(page, /public-offer\.pdf\?v=20261127/);
+  assert.match(page, /public-offer\.pdf\?v=20261205/);
   assert.match(pdfText, /Редакция от 3 октября 2026 года/);
   assert.match(pdfText, /Севастьянов Матвей Алексеевич/);
   assert.match(pdfText, /661305367793/);

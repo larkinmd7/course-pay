@@ -1358,3 +1358,51 @@ footer > div:first-child { display: grid; gap: 5px; }
   .case-dialog[open] { animation: case-sheet-up .22s cubic-bezier(.2, .7, .3, 1); }
 }
 @keyframes case-sheet-up { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Партнёрский статус Алисы AI и тариф «Командный» (05.12.2026)
+   -------------------------------------------------------------------------
+   Шильдик — светлая плашка со своим фоном, поэтому в блоке об авторе он стоит
+   ОТДЕЛЬНОЙ строкой, а не в стене логотипов: та стена монохромная и про
+   клиентов, а это статус партнёра, другой тип факта. На первом экране фон
+   светлый, и белая плашка на нём растворяется — отсюда рамка и тень. */
+.hero-partner { margin: 26px 0 0; display: flex; align-items: center; gap: 14px; }
+.hero-partner img { width: 186px; height: auto; border-radius: 16px; box-shadow: 0 2px 12px rgba(16, 24, 64, .12); }
+.hero-partner figcaption { max-width: 250px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+
+.partner-proof { margin-top: 44px; padding: 26px 28px; background: var(--navy-deep); color: var(--inv-ink); display: flex; flex-wrap: wrap; align-items: center; gap: 18px 26px; }
+.partner-proof > p { margin: 0; color: var(--signal); }
+.partner-badge { width: 212px; height: auto; }
+.partner-proof + .company-proof { margin-top: 1px; }
+
+/* Командный — не четвёртая карточка в сетке: 249 000 ₽ рядом с 49 900 ₽
+   сжимает восприятие остальных, да и на ноутбуке четыре колонки не живут. */
+.price-team { margin-top: 24px; padding: 36px 40px; border: 0; border-radius: var(--radius); background: var(--navy); color: var(--inv-ink); display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: 28px 40px; align-items: center; }
+.price-team .tariff-label { margin-bottom: 10px; color: var(--signal); }
+.price-team h3 { margin-bottom: 12px; font-size: 32px; }
+.price-team .team-lead { margin: 0; max-width: 60ch; color: var(--on-dark-dim); }
+.price-team .team-action { display: flex; flex-direction: column; gap: 14px; }
+.price-team .price-bottom { margin: 0; }
+.price-team .price-current { color: var(--signal); }
+.price-team .team-discuss { color: var(--inv-ink); font-size: 15px; }
+
+.method-call { margin-top: 32px; padding: clamp(22px, 3vw, 32px); border: 0; border-left: 4px solid var(--royal); background: var(--surface); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px 32px; align-items: center; }
+.method-call .eyebrow { margin-bottom: 12px; }
+.method-call h3 { margin-bottom: 14px; font-size: clamp(24px, 2.6vw, 32px); line-height: 1.2; }
+.method-call p:last-of-type { margin-bottom: 0; max-width: 72ch; }
+.method-call-button { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; white-space: nowrap; }
+.method-call-button small { font-size: 13px; font-weight: 400; opacity: .72; }
+
+@media (max-width: 900px) {
+  .price-team { grid-template-columns: minmax(0, 1fr); padding: 30px 24px; }
+  .method-call { grid-template-columns: minmax(0, 1fr); }
+  .method-call-button { width: 100%; }
+}
+
+@media (max-width: 640px) {
+  .hero-partner { gap: 12px; }
+  .hero-partner img { width: 150px; }
+  .hero-partner figcaption { font-size: 12px; }
+  .partner-proof { padding: 22px 20px; }
+  .partner-badge { width: 180px; }
+}
+.price-team .price-before { color: var(--on-dark-dim); }
