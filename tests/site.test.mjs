@@ -294,7 +294,7 @@ test('первый экран выделяет ключевой результа
   const hero = html.slice(heroStart, heroEnd);
 
   assert.match(hero, /<span class="hero-accent">AI-систему<\/span>/);
-  assert.match(hero, /<span class="hero-accent-underline">автоматизации задач и роста дохода<\/span>/);
+  assert.match(hero, /<span class="hero-accent-underline">автоматизации задач<\/span>/);
 });
 
 // Секция «Что изменится» убрана 30.10.2026: голая перебивка на три строки
@@ -979,9 +979,9 @@ test('первый экран обещает обгон конкурентов, 
   assert.doesNotMatch(html, /юзать как гугл или игрушку/);
 });
 
-test('подписчиков в контент-фабрике — 19 000', () => {
+test('подписчиков в контент-фабрике — 28 000', () => {
   const html = readFileSync(pagePath, 'utf8');
 
-  assert.match(html, /с 900 до 19 000/);
+  assert.match(html, /с 900 до 28 000/);
   assert.doesNotMatch(html, /с 900 до 17 000/);
 });
