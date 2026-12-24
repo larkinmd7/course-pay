@@ -633,9 +633,16 @@ test('тариф «Командный» — два варианта, обе це
   // Кнопки ведут в бота на предложения «Командный», а ссылка под карточкой
   // остаётся в переписку: по ней приходят за нетиповым составом.
   assert.match(card[0], /LMS_Larkinmd7_bot\?start=buy_9/, 'кнопка «Среднего» должна вести в бота');
-  assert.match(card[0], /LMS_Larkinmd7_bot\?start=buy_11/, 'кнопка «Персонального» должна вести в бота');
-  assert.match(card[0], /t\.me\/starsevast\?text=/,
-    'пропала ссылка на переписку для нетипового состава');
+  // «Персональный» продаёт десять часов личного времени Михаила на каждую
+  // сделку, и до его подтверждения предложение buy_11 лежит черновиком.
+  // Кнопка поэтому временно ведёт в переписку: ссылка на черновик — мёртвая.
+  // Миша подтвердит — ставим href на buy_11 и возвращаем «Оплатить».
+  assert.doesNotMatch(card[0], /LMS_Larkinmd7_bot\?start=buy_11/,
+    'buy_11 ещё черновик — кнопка на него станет мёртвой');
+  assert.match(card[0], /data-pay-link="team-personal">Оставить заявку</,
+    'кнопка «Персонального» должна звать оставить заявку, а не оплатить');
+  assert.equal((card[0].match(/t\.me\/starsevast\?text=/g) || []).length, 2,
+    'в карточке должны быть две ссылки в переписку: «Персональный» и состав сверх типового');
 });
 
 test('типограф связывает короткие слова и не разрывает составные слова', async () => {
@@ -687,8 +694,13 @@ test('тарифы открывают оплату по полной цене б
   // Три основных тарифа: без JavaScript в разметке обязана стоять ПОЛНАЯ цена
   // бота. Если сюда попадёт ссылка на цену Дня диагностики, человек с
   // выключенным JS заплатит меньше, чем показывает страница.
-  const expected = { base: 'buy_1', middle: 'buy_2', pro: 'buy_3', 'team-middle': 'buy_9', 'team-personal': 'buy_11' };
+  const expected = { base: 'buy_1', middle: 'buy_2', pro: 'buy_3', 'team-middle': 'buy_9' };
   const byTariff = Object.fromEntries(links.map(([, href, tariff, label]) => [tariff, { href, label }]));
+  // «Командный · Персональный» ждёт подтверждения Михаила и в бота пока не ведёт.
+  const personal = new URL(byTariff['team-personal'].href);
+  assert.equal(personal.pathname, '/starsevast');
+  assert.ok(personal.searchParams.get('text'), 'в переписку по «Персональному» не подставляется сообщение');
+  assert.equal(byTariff['team-personal'].label, 'Оставить заявку');
   for (const [tariff, start] of Object.entries(expected)) {
     const url = new URL(byTariff[tariff].href);
     assert.equal(url.origin, 'https://t.me');
