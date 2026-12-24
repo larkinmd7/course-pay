@@ -1405,8 +1405,3 @@ footer > div:first-child { display: grid; gap: 5px; }
   .partner-proof { padding: 22px 20px; }
   .partner-badge { width: 180px; }
 }
-.price-team .price-before { color: var(--on-dark-dim); }
-/* Свой отсчёт у «Командного»: спеццена держится трое суток (Дополнение №6
-   к оферте), общий баннер над сеткой — про сутки остальных тарифов. */
-.team-deadline { margin: 10px 0 0; font-size: 14px; line-height: 1.4; color: var(--on-dark-dim); }
-.team-clock { font-variant-numeric: tabular-nums; color: var(--inv-ink); white-space: nowrap; }

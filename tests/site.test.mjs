@@ -600,7 +600,7 @@ test('бонус указан только в первом тарифе и на�
    обе суммы обязаны жить в discount-timer.mjs — тот же источник, по которому
    цены сверяются с офертой, — а кнопка вести в переписку, пока у бота нет
    своей команды под этот тариф. */
-test('тариф «Командный» — цена под таймером, кнопка ведёт в оплату', () => {
+test('тариф «Командный» — одна цена без таймера, кнопка ведёт в оплату', () => {
   const html = readFileSync(pagePath, 'utf8');
   const js = readFileSync(fileURLToPath(new URL('../assets/telegram-sales.mjs', import.meta.url)), 'utf8');
   const timer = readFileSync(fileURLToPath(new URL('../assets/discount-timer.mjs', import.meta.url)), 'utf8');
@@ -609,8 +609,13 @@ test('тариф «Командный» — цена под таймером, к
   assert.ok(card, 'пропала карточка тарифа «Командный»');
   assert.match(card[0], /<h3[^>]*>Командный<\/h3>/);
   assert.match(js, /team:\s*'Командный'/, 'без записи в tariffNames кнопка на /tg не станет контактной');
-  assert.match(timer, /team:\s*\{[^}]*full:\s*'249 000 ₽'[^}]*discounted:\s*'224 990 ₽'/,
-    'цены «Командного» должны жить в discount-timer.mjs — оттуда их берёт сверка с офертой');
+  // У тарифа одна цена без спецусловий, поэтому его нет в TARIFF_PRICES:
+  // попадёт туда — таймер начнёт зачёркивать цену и подставлять вторую ссылку.
+  assert.doesNotMatch(timer, /\bteam:/,
+    '«Командный» снова в discount-timer.mjs — таймер начнёт менять его цену');
+  assert.match(card[0], /от 269 990 ₽/, 'в карточке «Командный» пропала цена');
+  assert.doesNotMatch(card[0], /price-before/,
+    'зачёркнутой цены у «Командного» быть не должно: спецусловий у тарифа нет');
 
   // telegram-sales.mjs вырезает .price-bottom целиком. Любая сумма снаружи
   // этого контейнера уедет на версию сайта, где цен нет вовсе.
@@ -618,16 +623,8 @@ test('тариф «Командный» — цена под таймером, к
   assert.ok(bottom, 'в карточке «Командный» нет .price-bottom');
   const outside = card[0].replace(bottom[0], '');
   assert.doesNotMatch(outside, /₽/, 'цена вне .price-bottom — протечёт на /tg');
-  assert.match(bottom[0], /data-team-deadline/,
-    'отсчёт «Командного» должен лежать внутри .price-bottom — иначе на /tg останется таймер без цены');
-
-  // Спеццена «Командного» живёт трое суток, а не сутки общего баннера:
-  // у тарифа свой ключ, своя длительность и свой отсчёт в карточке.
-  assert.match(timer, /TEAM_DISCOUNT_DURATION = 3 \* 24 \* 60 \* 60 \* 1000/,
-    'срок спеццены «Командного» должен быть трое суток — так в Дополнении №6');
-  assert.match(card[0], /data-team-deadline/, 'в карточке «Командный» нет своего отсчёта');
-  assert.equal((card[0].match(/data-team-digit/g) || []).length, 3,
-    'в отсчёте «Командного» должно быть три разряда: часы, минуты, секунды');
+  assert.match(bottom[0], /от 269 990 ₽/,
+    'цена «Командного» должна лежать внутри .price-bottom — иначе она протечёт на /tg');
 
   // Кнопка ведёт в бота на предложение «Командный» (buy_9 — полная цена),
   // а ссылка под ней остаётся в переписку: по ней приходят те, кому нужно
@@ -705,7 +702,7 @@ test('опубликована новая оферта от 3 октября 202
   const page = readFileSync(offerPagePath, 'utf8');
   const pdfText = execFileSync('pdftotext', [offerPdfPath, '-'], { encoding: 'utf8' });
   assert.match(page, /3&nbsp;октября 2026/);
-  assert.match(page, /public-offer\.pdf\?v=20261224/);
+  assert.match(page, /public-offer\.pdf\?v=20261225/);
   assert.match(pdfText, /Редакция от 3 октября 2026 года/);
   assert.match(pdfText, /Севастьянов Матвей Алексеевич/);
   assert.match(pdfText, /661305367793/);
