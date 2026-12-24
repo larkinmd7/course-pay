@@ -2,16 +2,24 @@ import { isTelegramSalesPath } from './telegram-sales.mjs';
 
 export const DISCOUNT_KEY = 'course-pay-discount-deadline-20261010';
 export const DISCOUNT_DURATION = 24 * 60 * 60 * 1000;
+
+/* «Командный» держит специальную цену трое суток, а не сутки: решение
+   принимает компания, а внутреннее согласование за день не проходит.
+   Срок закреплён в Дополнении № 6 к оферте (п. 2.2) и считается от Дня
+   диагностики. Поэтому у тарифа свой ключ в localStorage и свой отсчёт —
+   общий баннер над сеткой по-прежнему про 24 часа трёх основных тарифов. */
+export const TEAM_DISCOUNT_KEY = 'course-pay-team-deadline-20261224';
+export const TEAM_DISCOUNT_DURATION = 3 * 24 * 60 * 60 * 1000;
 export const TARIFF_PRICES = {
   base: { name: 'Старт', full: '49 900 ₽', discounted: '39 900 ₽', fullUrl: 'https://t.me/LMS_Larkinmd7_bot?start=buy_1', discountedUrl: 'https://t.me/LMS_Larkinmd7_bot?start=buy_4' },
   middle: { name: 'Средний', full: '69 900 ₽', discounted: '59 900 ₽', fullUrl: 'https://t.me/LMS_Larkinmd7_bot?start=buy_2', discountedUrl: 'https://t.me/LMS_Larkinmd7_bot?start=buy_5' },
   pro: { name: 'Продвинутый', full: '139 900 ₽', discounted: '109 900 ₽', fullUrl: 'https://t.me/LMS_Larkinmd7_bot?start=buy_3', discountedUrl: 'https://t.me/LMS_Larkinmd7_bot?start=buy_6' },
 
-  /* У бота заняты buy_1..buy_6, команды под «Командный» там нет, а ссылка
-     на несуществующую — мёртвая кнопка на самом дорогом тарифе. Пока обе
-     ссылки ведут в переписку: тариф и так продаётся по запросу. Появятся
-     ссылки на оплату (ЮKassa или buy_7/buy_8) — поменять эти две строки. */
-  team: { name: 'Командный', full: '249 000 ₽', discounted: '198 990 ₽', fullUrl: 'https://t.me/starsevast?text=%D0%A5%D0%BE%D1%87%D1%83%20%D0%BD%D0%B0%20%D1%82%D0%B0%D1%80%D0%B8%D1%84%20%C2%AB%D0%9A%D0%BE%D0%BC%D0%B0%D0%BD%D0%B4%D0%BD%D1%8B%D0%B9%C2%BB%20%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D1%8B%20AI%20Prime.%20%D0%9F%D0%BE%D0%B4%D1%81%D0%BA%D0%B0%D0%B6%D0%B8%D1%82%D0%B5%20%D1%83%D1%81%D0%BB%D0%BE%D0%B2%D0%B8%D1%8F%20%D0%B8%20%D1%81%D0%BE%D1%81%D1%82%D0%B0%D0%B2%20%D0%B4%D0%BB%D1%8F%20%D0%BA%D0%BE%D0%BC%D0%B0%D0%BD%D0%B4%D1%8B.', discountedUrl: 'https://t.me/starsevast?text=%D0%A5%D0%BE%D1%87%D1%83%20%D0%BD%D0%B0%20%D1%82%D0%B0%D1%80%D0%B8%D1%84%20%C2%AB%D0%9A%D0%BE%D0%BC%D0%B0%D0%BD%D0%B4%D0%BD%D1%8B%D0%B9%C2%BB%20%D0%BF%D1%80%D0%BE%D0%B3%D1%80%D0%B0%D0%BC%D0%BC%D1%8B%20AI%20Prime.%20%D0%9F%D0%BE%D0%B4%D1%81%D0%BA%D0%B0%D0%B6%D0%B8%D1%82%D0%B5%20%D1%83%D1%81%D0%BB%D0%BE%D0%B2%D0%B8%D1%8F%20%D0%B8%20%D1%81%D0%BE%D1%81%D1%82%D0%B0%D0%B2%20%D0%B4%D0%BB%D1%8F%20%D0%BA%D0%BE%D0%BC%D0%B0%D0%BD%D0%B4%D1%8B.' },
+  /* buy_9 и buy_10 — предложения «Командный» в админке LMS (/admin/offers).
+     Тариф продаётся до 5 сотрудников; состав и число личных встреч с Михаилом
+     фиксируются письменно до оплаты (п. 2.4 Дополнения № 5 к оферте).
+     Кто хочет больше пяти — пишет в переписку по ссылке под кнопкой. */
+  team: { name: 'Командный', full: '249 000 ₽', discounted: '224 990 ₽', fullUrl: 'https://t.me/LMS_Larkinmd7_bot?start=buy_9', discountedUrl: 'https://t.me/LMS_Larkinmd7_bot?start=buy_10' },
 }
 
 export const INSTALLMENT_MONTHS = 12;
@@ -24,15 +32,15 @@ export function getMonthlyPayment(price, months = INSTALLMENT_MONTHS) {
   return `${Math.ceil(rub / months).toLocaleString('ru-RU').replace(/\s/g, ' ')} ₽`;
 }
 
-export function getDiscountDeadline(storage, now = Date.now()) {
+export function getDiscountDeadline(storage, now = Date.now(), key = DISCOUNT_KEY, duration = DISCOUNT_DURATION) {
   try {
-    const stored = storage.getItem(DISCOUNT_KEY);
+    const stored = storage.getItem(key);
     if (stored !== null) {
       const deadline = Number(stored);
-      return Number.isFinite(deadline) && deadline > 0 && deadline <= now + DISCOUNT_DURATION ? deadline : 0;
+      return Number.isFinite(deadline) && deadline > 0 && deadline <= now + duration ? deadline : 0;
     }
-    const deadline = now + DISCOUNT_DURATION;
-    storage.setItem(DISCOUNT_KEY, String(deadline));
+    const deadline = now + duration;
+    storage.setItem(key, String(deadline));
     return deadline;
   } catch {
     return 0;
@@ -50,37 +58,56 @@ export function initDiscountTimer(root = document, pathname = globalThis.locatio
   let storage;
   try { storage = globalThis.localStorage; } catch { /* Full prices without persistent storage. */ }
   let deadline = getDiscountDeadline(storage);
+  let teamDeadline = getDiscountDeadline(storage, Date.now(), TEAM_DISCOUNT_KEY, TEAM_DISCOUNT_DURATION);
   let previousActive;
+  let previousTeamActive;
+  const teamNote = root.querySelector('[data-team-deadline]');
+  const digitsOf = (remaining) => [Math.floor(remaining / 3600), Math.floor(remaining % 3600 / 60), remaining % 60];
   const render = () => {
     const remaining = getRemainingSeconds(deadline);
+    const teamRemaining = getRemainingSeconds(teamDeadline);
     const active = remaining > 0;
+    const teamActive = teamRemaining > 0;
     banner.hidden = !active;
-    if (active !== previousActive) {
+    if (teamNote) teamNote.hidden = !teamActive;
+    if (active !== previousActive || teamActive !== previousTeamActive) {
       root.querySelectorAll('[data-pay-link]').forEach((button) => {
-        const tariff = TARIFF_PRICES[button.dataset.payLink];
+        const name = button.dataset.payLink;
+        const tariff = TARIFF_PRICES[name];
         if (!tariff) return;
+        // «Командный» живёт по своему сроку: его цена не должна гаснуть
+        // вместе с суточным баннером остальных тарифов.
+        const on = name === 'team' ? teamActive : active;
         const card = button.closest('.price-card');
-        const price = active ? tariff.discounted : tariff.full;
-        card.querySelector('.price-before').hidden = !active;
+        const price = on ? tariff.discounted : tariff.full;
+        card.querySelector('.price-before').hidden = !on;
         card.querySelector('.price-current').textContent = price;
-        card.querySelector('.price-condition').textContent = active ? 'цена по вашему предложению' : 'полная стоимость';
+        card.querySelector('.price-condition').textContent = on
+          ? (name === 'team' ? 'цена при оплате в первые 3 суток' : 'цена по вашему предложению')
+          : 'полная стоимость';
         const installment = card.querySelector('[data-installment-amount]');
         if (installment) installment.textContent = `по ${getMonthlyPayment(price)}`;
-        button.href = active ? tariff.discountedUrl : tariff.fullUrl;
+        button.href = on ? tariff.discountedUrl : tariff.fullUrl;
       });
       previousActive = active;
+      previousTeamActive = teamActive;
     }
-    const values = [Math.floor(remaining / 3600), Math.floor(remaining % 3600 / 60), remaining % 60];
+    const values = digitsOf(remaining);
     root.querySelectorAll('[data-discount-digit]').forEach((digit, index) => {
       digit.textContent = String(values[index]).padStart(2, '0');
+    });
+    const teamValues = digitsOf(teamRemaining);
+    root.querySelectorAll('[data-team-digit]').forEach((digit, index) => {
+      digit.textContent = String(teamValues[index]).padStart(2, '0');
     });
   };
   render();
   const interval = globalThis.setInterval(render, 1000);
   root.addEventListener('visibilitychange', render);
   globalThis.addEventListener('storage', (event) => {
-    if (event.key !== DISCOUNT_KEY) return;
-    deadline = Number(event.newValue) || 0;
+    if (event.key === DISCOUNT_KEY) deadline = Number(event.newValue) || 0;
+    else if (event.key === TEAM_DISCOUNT_KEY) teamDeadline = Number(event.newValue) || 0;
+    else return;
     render();
   });
   return () => globalThis.clearInterval(interval);

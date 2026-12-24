@@ -600,7 +600,7 @@ test('бонус указан только в первом тарифе и на�
    обе суммы обязаны жить в discount-timer.mjs — тот же источник, по которому
    цены сверяются с офертой, — а кнопка вести в переписку, пока у бота нет
    своей команды под этот тариф. */
-test('тариф «Командный» — цена под таймером, кнопка ведёт в переписку', () => {
+test('тариф «Командный» — цена под таймером, кнопка ведёт в оплату', () => {
   const html = readFileSync(pagePath, 'utf8');
   const js = readFileSync(fileURLToPath(new URL('../assets/telegram-sales.mjs', import.meta.url)), 'utf8');
   const timer = readFileSync(fileURLToPath(new URL('../assets/discount-timer.mjs', import.meta.url)), 'utf8');
@@ -609,7 +609,7 @@ test('тариф «Командный» — цена под таймером, к
   assert.ok(card, 'пропала карточка тарифа «Командный»');
   assert.match(card[0], /<h3[^>]*>Командный<\/h3>/);
   assert.match(js, /team:\s*'Командный'/, 'без записи в tariffNames кнопка на /tg не станет контактной');
-  assert.match(timer, /team:\s*\{[^}]*full:\s*'249 000 ₽'[^}]*discounted:\s*'198 990 ₽'/,
+  assert.match(timer, /team:\s*\{[^}]*full:\s*'249 000 ₽'[^}]*discounted:\s*'224 990 ₽'/,
     'цены «Командного» должны жить в discount-timer.mjs — оттуда их берёт сверка с офертой');
 
   // telegram-sales.mjs вырезает .price-bottom целиком. Любая сумма снаружи
@@ -618,11 +618,24 @@ test('тариф «Командный» — цена под таймером, к
   assert.ok(bottom, 'в карточке «Командный» нет .price-bottom');
   const outside = card[0].replace(bottom[0], '');
   assert.doesNotMatch(outside, /₽/, 'цена вне .price-bottom — протечёт на /tg');
+  assert.match(bottom[0], /data-team-deadline/,
+    'отсчёт «Командного» должен лежать внутри .price-bottom — иначе на /tg останется таймер без цены');
 
-  // У бота заняты buy_1..buy_6. Ссылка на несуществующую команду — мёртвая кнопка.
-  assert.doesNotMatch(card[0], /LMS_Larkinmd7_bot\?start=buy_/,
-    'кнопка «Командного» ведёт в бота, где нет команды под этот тариф');
-  assert.match(card[0], /t\.me\/starsevast\?text=/);
+  // Спеццена «Командного» живёт трое суток, а не сутки общего баннера:
+  // у тарифа свой ключ, своя длительность и свой отсчёт в карточке.
+  assert.match(timer, /TEAM_DISCOUNT_DURATION = 3 \* 24 \* 60 \* 60 \* 1000/,
+    'срок спеццены «Командного» должен быть трое суток — так в Дополнении №6');
+  assert.match(card[0], /data-team-deadline/, 'в карточке «Командный» нет своего отсчёта');
+  assert.equal((card[0].match(/data-team-digit/g) || []).length, 3,
+    'в отсчёте «Командного» должно быть три разряда: часы, минуты, секунды');
+
+  // Кнопка ведёт в бота на предложение «Командный» (buy_9 — полная цена),
+  // а ссылка под ней остаётся в переписку: по ней приходят те, кому нужно
+  // больше пяти сотрудников, — такой состав тарифом не покрыт.
+  assert.match(card[0], /LMS_Larkinmd7_bot\?start=buy_9/,
+    'кнопка «Командного» должна вести на предложение в боте');
+  assert.match(card[0], /t\.me\/starsevast\?text=/,
+    'пропала ссылка на переписку для состава больше пяти сотрудников');
 });
 
 test('типограф связывает короткие слова и не разрывает составные слова', async () => {
@@ -674,7 +687,7 @@ test('тарифы открывают оплату по полной цене б
   // Три основных тарифа: без JavaScript в разметке обязана стоять ПОЛНАЯ цена
   // бота. Если сюда попадёт ссылка на цену Дня диагностики, человек с
   // выключенным JS заплатит меньше, чем показывает страница.
-  const expected = { base: 'buy_1', middle: 'buy_2', pro: 'buy_3' };
+  const expected = { base: 'buy_1', middle: 'buy_2', pro: 'buy_3', team: 'buy_9' };
   const byTariff = Object.fromEntries(links.map(([, href, tariff, label]) => [tariff, { href, label }]));
   for (const [tariff, start] of Object.entries(expected)) {
     const url = new URL(byTariff[tariff].href);
@@ -684,13 +697,6 @@ test('тарифы открывают оплату по полной цене б
     assert.equal(byTariff[tariff].label, 'Оплатить');
   }
 
-  // «Командный» намеренно мимо бота: у LMS_Larkinmd7_bot заняты buy_1..buy_6,
-  // команды под этот тариф нет, и ссылка на неё была бы мёртвой кнопкой.
-  const team = new URL(byTariff.team.href);
-  assert.equal(team.origin, 'https://t.me');
-  assert.equal(team.pathname, '/starsevast');
-  assert.ok(team.searchParams.get('text'), 'в переписку по «Командному» не подставляется сообщение');
-  assert.equal(byTariff.team.label, 'Оплатить');
 
   assert.doesNotMatch(html, /href="https:\/\/yookassa.ru\/my\/i\//);
 });
@@ -699,7 +705,7 @@ test('опубликована новая оферта от 3 октября 202
   const page = readFileSync(offerPagePath, 'utf8');
   const pdfText = execFileSync('pdftotext', [offerPdfPath, '-'], { encoding: 'utf8' });
   assert.match(page, /3&nbsp;октября 2026/);
-  assert.match(page, /public-offer\.pdf\?v=20261205/);
+  assert.match(page, /public-offer\.pdf\?v=20261224/);
   assert.match(pdfText, /Редакция от 3 октября 2026 года/);
   assert.match(pdfText, /Севастьянов Матвей Алексеевич/);
   assert.match(pdfText, /661305367793/);
