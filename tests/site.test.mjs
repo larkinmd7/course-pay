@@ -600,7 +600,7 @@ test('бонус указан только в первом тарифе и на�
    обе суммы обязаны жить в discount-timer.mjs — тот же источник, по которому
    цены сверяются с офертой, — а кнопка вести в переписку, пока у бота нет
    своей команды под этот тариф. */
-test('тариф «Командный» — одна цена без таймера, кнопка ведёт в оплату', () => {
+test('тариф «Командный» — два варианта, обе цены внутри .price-bottom', () => {
   const html = readFileSync(pagePath, 'utf8');
   const js = readFileSync(fileURLToPath(new URL('../assets/telegram-sales.mjs', import.meta.url)), 'utf8');
   const timer = readFileSync(fileURLToPath(new URL('../assets/discount-timer.mjs', import.meta.url)), 'utf8');
@@ -608,31 +608,34 @@ test('тариф «Командный» — одна цена без тайме�
   const card = html.match(/<article class="price-card price-team"[\s\S]*?<\/article>/);
   assert.ok(card, 'пропала карточка тарифа «Командный»');
   assert.match(card[0], /<h3[^>]*>Командный<\/h3>/);
-  assert.match(js, /team:\s*'Командный'/, 'без записи в tariffNames кнопка на /tg не станет контактной');
-  // У тарифа одна цена без спецусловий, поэтому его нет в TARIFF_PRICES:
-  // попадёт туда — таймер начнёт зачёркивать цену и подставлять вторую ссылку.
-  assert.doesNotMatch(timer, /\bteam:/,
+  assert.match(card[0], /<p class="team-option-name">Средний<\/p>/);
+  assert.match(card[0], /<p class="team-option-name">Персональный<\/p>/);
+  assert.match(js, /'team-middle':\s*'Командный · Средний'/,
+    'без записи в tariffNames кнопка на /tg не станет контактной');
+  assert.match(js, /'team-personal':\s*'Командный · Персональный'/);
+
+  // У вариантов одна цена без спецусловий, поэтому их нет в TARIFF_PRICES:
+  // попадут туда — таймер начнёт зачёркивать цену и подставлять вторую ссылку.
+  assert.doesNotMatch(timer, /\bteam[-:]/,
     '«Командный» снова в discount-timer.mjs — таймер начнёт менять его цену');
-  assert.match(card[0], /от 269 990 ₽/, 'в карточке «Командный» пропала цена');
+  assert.match(card[0], /225 000 ₽/, 'пропала цена варианта «Средний»');
+  assert.match(card[0], /400 000 ₽/, 'пропала цена варианта «Персональный»');
   assert.doesNotMatch(card[0], /price-before/,
     'зачёркнутой цены у «Командного» быть не должно: спецусловий у тарифа нет');
 
   // telegram-sales.mjs вырезает .price-bottom целиком. Любая сумма снаружи
   // этого контейнера уедет на версию сайта, где цен нет вовсе.
-  const bottom = card[0].match(/<div class="price-bottom">[\s\S]*?<\/div>/);
-  assert.ok(bottom, 'в карточке «Командный» нет .price-bottom');
-  const outside = card[0].replace(bottom[0], '');
+  const bottoms = card[0].match(/<div class="price-bottom">[\s\S]*?<\/div>/g) || [];
+  assert.equal(bottoms.length, 2, 'у каждого варианта должен быть свой .price-bottom');
+  const outside = bottoms.reduce((rest, block) => rest.replace(block, ''), card[0]);
   assert.doesNotMatch(outside, /₽/, 'цена вне .price-bottom — протечёт на /tg');
-  assert.match(bottom[0], /от 269 990 ₽/,
-    'цена «Командного» должна лежать внутри .price-bottom — иначе она протечёт на /tg');
 
-  // Кнопка ведёт в бота на предложение «Командный» (buy_9 — полная цена),
-  // а ссылка под ней остаётся в переписку: по ней приходят те, кому нужно
-  // больше пяти сотрудников, — такой состав тарифом не покрыт.
-  assert.match(card[0], /LMS_Larkinmd7_bot\?start=buy_9/,
-    'кнопка «Командного» должна вести на предложение в боте');
+  // Кнопки ведут в бота на предложения «Командный», а ссылка под карточкой
+  // остаётся в переписку: по ней приходят за нетиповым составом.
+  assert.match(card[0], /LMS_Larkinmd7_bot\?start=buy_9/, 'кнопка «Среднего» должна вести в бота');
+  assert.match(card[0], /LMS_Larkinmd7_bot\?start=buy_11/, 'кнопка «Персонального» должна вести в бота');
   assert.match(card[0], /t\.me\/starsevast\?text=/,
-    'пропала ссылка на переписку для состава больше пяти сотрудников');
+    'пропала ссылка на переписку для нетипового состава');
 });
 
 test('типограф связывает короткие слова и не разрывает составные слова', async () => {
@@ -672,19 +675,19 @@ test('главная содержит юридические ссылки и т�
   // Сверяем не количество, а сам набор: лишняя кнопка оплаты на лендинге —
   // это либо забытый тестовый тариф, либо тариф, которого нет в оферте.
   const tariffs = [...html.matchAll(/data-pay-link="([^"]+)"/g)].map(([, name]) => name);
-  assert.deepEqual(tariffs, ['base', 'middle', 'pro', 'team']);
+  assert.deepEqual(tariffs, ['base', 'middle', 'pro', 'team-middle', 'team-personal']);
   assert.doesNotMatch(html, /data-pay-link="test"|Тестовая оплата · 10 ₽/);
 });
 
 test('тарифы открывают оплату по полной цене без JavaScript', () => {
   const html = readFileSync(pagePath, 'utf8');
   const links = [...html.matchAll(/<a class="button[^"]*" href="([^"]+)"[^>]*data-pay-link="([^"]+)">([^<]*)<\/a>/g)];
-  assert.equal(links.length, 4);
+  assert.equal(links.length, 5);
 
   // Три основных тарифа: без JavaScript в разметке обязана стоять ПОЛНАЯ цена
   // бота. Если сюда попадёт ссылка на цену Дня диагностики, человек с
   // выключенным JS заплатит меньше, чем показывает страница.
-  const expected = { base: 'buy_1', middle: 'buy_2', pro: 'buy_3', team: 'buy_9' };
+  const expected = { base: 'buy_1', middle: 'buy_2', pro: 'buy_3', 'team-middle': 'buy_9', 'team-personal': 'buy_11' };
   const byTariff = Object.fromEntries(links.map(([, href, tariff, label]) => [tariff, { href, label }]));
   for (const [tariff, start] of Object.entries(expected)) {
     const url = new URL(byTariff[tariff].href);
@@ -702,7 +705,7 @@ test('опубликована новая оферта от 3 октября 202
   const page = readFileSync(offerPagePath, 'utf8');
   const pdfText = execFileSync('pdftotext', [offerPdfPath, '-'], { encoding: 'utf8' });
   assert.match(page, /3&nbsp;октября 2026/);
-  assert.match(page, /public-offer\.pdf\?v=20261225/);
+  assert.match(page, /public-offer\.pdf\?v=20261225-2/);
   assert.match(pdfText, /Редакция от 3 октября 2026 года/);
   assert.match(pdfText, /Севастьянов Матвей Алексеевич/);
   assert.match(pdfText, /661305367793/);

@@ -4,7 +4,8 @@ const tariffNames = {
   base: 'Старт',
   middle: 'Средний',
   pro: 'Продвинутый',
-  team: 'Командный',
+  'team-middle': 'Командный · Средний',
+  'team-personal': 'Командный · Персональный',
 };
 
 export function isTelegramSalesPath(pathname = '') {
@@ -57,8 +58,13 @@ export function initTelegramSalesMode(root = document, pathname = globalThis.loc
     button.replaceWith(createContactLink(button, tariff, root));
   });
 
-  /* Блок «Остались вопросы?» жил только на /tg и дублировал блок со звонком
-     методиста, который теперь есть на обеих версиях. Убран вместе с разметкой. */
+  const generalContact = root.querySelector('[data-telegram-general]');
+  if (generalContact) {
+    generalContact.href = buildTelegramContactUrl(getTariffMessage());
+    generalContact.hidden = false;
+  }
+
+  root.querySelector('[data-telegram-questions]')?.removeAttribute('hidden');
   revealAccessTerms(root);
   return true;
 }
